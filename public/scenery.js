@@ -95,6 +95,7 @@ export function buildScenery(scene) {
   const netTexture = canvasTexture(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#1f2a2ed8'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); });
   netTexture.wrapS = netTexture.wrapT = THREE.RepeatWrapping; netTexture.repeat.set(110, 6); netTexture.anisotropy = 8;
   const net = mesh(new THREE.PlaneGeometry(16.4, .82), new THREE.MeshLambertMaterial({ map: netTexture, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0, .43, 0, false);
+  net.renderOrder = 3; // After the ball, so the mesh still covers a ball on the far side.
   box(16.4, .085, .05, '#fffaf0', 0, .84, 0); box(.07, .82, .04, '#fffaf0', 0, .42, 0);
   for (const s of [-1, 1]) { mesh(new THREE.CylinderGeometry(.07, .07, 1, 12), lambert(COLORS.green), s * 8.2, .5, 0); mesh(new THREE.SphereGeometry(.09, 12, 8), lambert(COLORS.cream), s * 8.2, 1.02, 0); }
 

@@ -19,7 +19,8 @@ export function createScene(canvas, { calm = false } = {}) {
   const figures = [createFigure(YOU), createFigure(THEM)]; figures.forEach(f => { f.group.scale.setScalar(1.14); scene.add(f.group); }); // [near, far]
 
   // Ball, with a dark spot directly beneath it: that spot is how players judge height.
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.17, 20, 14), new THREE.MeshLambertMaterial({ color: '#e2f53c', emissive: '#a8c400', emissiveIntensity: .55 })); ball.castShadow = true;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.17, 20, 14), new THREE.MeshLambertMaterial({ color: '#e2f53c', emissive: '#a8c400', emissiveIntensity: .55, transparent: true })); ball.castShadow = true;
+  ball.renderOrder = 2; // Drawn after the dust, so a bounce never hides the ball.
   const flat = (geometry, color, opacity) => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = .03; scene.add(m); return m; };
   const spot = flat(new THREE.CircleGeometry(.2, 20), '#4a1508', .55); scene.add(ball);
   const landing = flat(new THREE.RingGeometry(.82, 1, 40), '#fff8d8', .9), landingDot = flat(new THREE.CircleGeometry(.12, 16), '#fff8d8', .9);
@@ -35,7 +36,7 @@ export function createScene(canvas, { calm = false } = {}) {
   let past = [];
 
   // Dust and sparks share one pool of little blobs.
-  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: .85 }), DUST);
+  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: .85, depthWrite: false }), DUST);
   puffs.frustumCulled = false; scene.add(puffs);
   const dust = Array.from({ length: DUST }, () => ({ life: 0, span: 1, size: 0, at: new THREE.Vector3(), go: new THREE.Vector3(), fall: 0 })); let nextPuff = 0;
   const tint = new THREE.Color(); for (let i = 0; i < DUST; i++) puffs.setColorAt(i, tint);

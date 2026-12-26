@@ -47,6 +47,36 @@ try {
   await a.screenshot({ path: 'test-results/retro-court.png', fullPage: true });
   await a.setViewportSize({ width: 390, height: 844 });
   assert.equal(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // A phone plays with real touch events: a serve, then movement and a swing with two thumbs at once.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+  const p = await phone.newPage(); p.on('pageerror', e => errors.push(e.message));
+  await p.goto(base); await p.waitForFunction(() => !document.getElementById('create').disabled);
+  assert.equal(await p.locator('#touch-controls').isVisible(), false);
+  await p.getByRole('button', { name: /Play a practice match/ }).tap();
+  await p.locator('#touch-controls').waitFor({ state: 'visible' });
+  const inView = () => p.evaluate(() => ['court', 'stick', 'swing'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }));
+  assert.ok(await inView(), 'Court and controls fit a portrait phone');
+  await p.screenshot({ path: 'test-results/phone-portrait.png' });
+  const cdp = await phone.newCDPSession(p);
+  const touches = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const middle = async id => { const r = await p.locator(id).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  const stick = await middle('#stick'), swing = await middle('#swing');
+  const game = [...app.rooms.values()].at(-1); // The newest room is the phone's.
+  const until = async (check, message) => { for (let i = 0; i < 100; i++) { if (check()) return; await p.waitForTimeout(20); } assert.fail(message); };
+  const left = { x: stick.x - 40, y: stick.y, id: 1 };
+  await touches('touchStart', [left]);
+  await until(() => game.game.players[0].x < -20, 'Joystick moves the player left');
+  await touches('touchStart', [left, { ...swing, id: 2 }]);
+  await until(() => game.slots[0].input.x === -1 && game.slots[0].input.swing, 'Both thumbs register together');
+  await until(() => game.game.rally >= 1, 'Swing button serves');
+  await touches('touchEnd', []);
+  await until(() => game.slots[0].input.x === 0 && !game.slots[0].input.swing, 'Lifting both thumbs stops all input');
+  for (const viewport of [{ width: 750, height: 340 }, { width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }, { width: 320, height: 520 }]) {
+    await p.setViewportSize(viewport); await p.waitForTimeout(100);
+    assert.ok(await inView(), `Court and controls fit ${viewport.width}x${viewport.height}`);
+    await p.screenshot({ path: `test-results/phone-${viewport.width}x${viewport.height}.png` });
+  }
+  await phone.close();
   assert.deepEqual(errors, []);
-  console.log('PASS: two browsers join, serve, sync scoring, reload/reconnect, practice return, responsive layout; no browser errors.');
+  console.log('PASS: two browsers join, serve, sync scoring, reload/reconnect, practice return, responsive layout, phone touch controls; no browser errors.');
 } finally { await browser?.close(); await app.stop(); }

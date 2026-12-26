@@ -14,6 +14,7 @@ npm start
 Open `http://localhost:3000` in a desktop browser. Click **Create a private room** and send the invite link to your friend, or choose **Play a practice match**. To try multiplayer on one computer, open the invite in a second browser tab. Each tab has its own seat.
 
 - **WASD / arrow keys**: move. You always see yourself at the bottom.
+- **Phone or tablet**: an on-screen joystick (left thumb) and **Swing** button (right thumb) appear when a match starts. Portrait and landscape both work; landscape gives a bigger court.
 - **Space**: serve or swing. Hold left/right while swinging to aim.
 - Get close to the ball and swing before its second bounce. Holding Space repeats swings, with a short cooldown.
 - Points use 0/15/30/40, deuce, and advantage. First to **3 games** wins the match; the server alternates each game. Either player can start a rematch.
@@ -65,10 +66,11 @@ In the managed cloud workspace, if npm cannot write its default home cache, use 
 - `server.js`: HTTP assets, `/health`, same-origin `/ws`, six-character room codes, seat tokens, input validation, ping/pong, and room lifecycle.
 - `game.js`: server-authoritative physics and tennis scoring. Clients send directional and swing inputs; they cannot set positions, ball state, or scores.
 - `public/app.js`: keyboard controls, interpolated snapshots, lobby, invite links, connection recovery, and scoreboard.
+- `public/touch.js`: on-screen joystick and swing button, using pointer events so both thumbs work at once.
 - `public/view.js`: 640×400 pixel-art renderer, perspective projection, animated player sprites, net depth ordering, crowd, and bitmap HUD. Both players see themselves at the near baseline.
 - `public/style.css`: responsive arcade-style interface with nearest-neighbor canvas scaling.
 - Simulation runs at a fixed **60 Hz** with snapshots about **30 times per second**. Browser rendering uses `requestAnimationFrame`.
 - If a player disconnects, play pauses. Reopening/reloading the same tab can reclaim its seat for **60 seconds** using a token held in session storage. After that the room expires. New tabs cannot reclaim another tab's seat.
 - Matches live in memory. Restarting the server removes rooms and scores. Rooms expire after four hours. The instance allows up to 100 rooms and 200 WebSocket connections.
 
-The initial version targets desktop keyboard play. It does not include touch/gamepad controls, sound, spectator mode, persistent matches, or latency compensation beyond snapshot interpolation. Test with your friend's actual connection before tuning ball speed and swing timing.
+It does not include gamepad controls, sound, spectator mode, persistent matches, or latency compensation beyond snapshot interpolation. Test with your friend's actual connection before tuning ball speed and swing timing.

@@ -6,7 +6,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createGame, tick, botInput, STEP } from './game.js';
 
 const publicDir = fileURLToPath(new URL('./public/', import.meta.url));
-const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/view.js': ['view.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/view.js': ['view.js', 'text/javascript'], '/touch.js': ['touch.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
 export function createServer() {
   const rooms = new Map();
   const server = http.createServer(async (req, res) => {

@@ -83,7 +83,7 @@ function label(points,i) {
   if(points[0]>=3&&points[1]>=3)return points[i]>points[1-i]?'AD':'40';
   return ['0','15','30','40'][Math.min(points[i],3)];
 }
-export function renderCourt(ctx, { game, smooth, slot=0, ready=false, practice=false, time=0 }) {
+export function renderCourt(ctx, { game, smooth, slot=0, ready=false, practice=false, touch=false, time=0 }) {
   ctx.imageSmoothingEnabled=false;
   const side=slot===1?-1:1;
   const at=(x,y,z=0)=>project(x,y,z,side);
@@ -153,6 +153,6 @@ export function renderCourt(ctx, { game, smooth, slot=0, ready=false, practice=f
     if(game?.server===i)rect(ctx,x+54,12,3,3,'#f7ed8b');
   }
   rect(ctx,0,376,640,24,'#172640');
-  const status=!game?'WELCOME TO CENTRE COURT':!ready?'WAITING FOR PLAYER':game.phase==='serve'?(game.server===slot?'PRESS SPACE TO SERVE':'OPPONENT TO SERVE'):game.phase==='point'?game.message.split(' · ')[0]:game.phase==='finished'?'MATCH COMPLETE':`RALLY ${game.rally}`;
-  text(ctx,status,14,385,'#f7ed8b');text(ctx,'WASD MOVE / SPACE SWING',388,385,'#9fbcc6');
+  const status=!game?'WELCOME TO CENTRE COURT':!ready?'WAITING FOR PLAYER':game.phase==='serve'?(game.server===slot?touch?'TAP SWING TO SERVE':'PRESS SPACE TO SERVE':'OPPONENT TO SERVE'):game.phase==='point'?game.message.split(' · ')[0]:game.phase==='finished'?'MATCH COMPLETE':`RALLY ${game.rally}`;
+  text(ctx,status,14,385,'#f7ed8b');text(ctx,touch?'STICK MOVE / TAP SWING':'WASD MOVE / SPACE SWING',388,385,'#9fbcc6');
 }

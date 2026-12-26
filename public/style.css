@@ -138,3 +138,33 @@ footer { max-width: 1360px; display: flex; justify-content: space-between; borde
   .court-bottom { font-size: 7px; }
   footer { margin: 26px 16px 0; gap: 20px; font-size: 7px; line-height: 1.7; }
 }
+/* Touch controls: shown only on touch devices, and only during a match. */
+.touch-controls { display: none; }
+.touch input { font-size: 16px; } /* Smaller text makes iPhones zoom in when typing. */
+.touch .court-wrap canvas { touch-action: pan-y; }
+.touch.playing .intro { display: none; }
+.touch.playing .layout { display: flex; flex-direction: column; padding-top: 16px; }
+.touch.playing .court-card { width: 100%; }
+.touch.playing.match-on .court-card { align-self: center; max-width: calc((100dvh - 330px) * 1.6); min-width: min(100%, 288px); }
+.touch.playing.match-on .touch-controls {
+  display: flex; align-items: center; justify-content: space-between; padding: 12px 20px 16px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.stick, .swing { width: 120px; height: 120px; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.stick { display: grid; place-items: center; background: #263b59; border: 3px solid #7a9c9a; }
+.stick-knob { width: 52px; height: 52px; border-radius: 50%; background: var(--cyan); border: 3px solid #172640; pointer-events: none; }
+.swing { padding: 0; background: var(--yellow); color: #172640; border: 3px solid #fff6d6; font-size: 18px; font-weight: bold; }
+.swing.pressed { background: #fff6d6; transform: scale(.94); }
+@media(orientation:landscape) and (max-height:500px) {
+  /* A sideways phone: the court fills the height, with one control on each side. */
+  .touch.playing.match-on header { display: none; }
+  .touch.playing.match-on main { padding: 0; max-width: none; }
+  .touch.playing.match-on .layout { padding-top: 0; }
+  .touch.playing.match-on aside { padding: 0 16px; }
+  .touch.playing.match-on .court-card { position: relative; width: 100%; max-width: none; height: 100dvh; border: 0; box-shadow: none; }
+  .touch.playing.match-on .court-top { display: none; }
+  .touch.playing.match-on .court-wrap { max-height: none; width: min(100% - 260px, (100dvh - 24px) * 1.6); margin: auto; }
+  .touch.playing.match-on .court-bottom { height: 24px; width: calc(100% - 260px); margin: auto; }
+  .touch.playing.match-on .touch-controls { position: absolute; inset: auto 0 16px; padding: 0 5px; pointer-events: none; }
+  .touch.playing.match-on .touch-controls > * { pointer-events: auto; }
+}

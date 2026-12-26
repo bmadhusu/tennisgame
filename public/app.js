@@ -1,9 +1,16 @@
 import { renderCourt } from './view.js';
+import { createTouchControls } from './touch.js';
 const $ = id => document.getElementById(id);
 const canvas = $('court'), ctx = canvas.getContext('2d');
 let socket, room = null, state = null, retry = null, reconnectAttempts = 0, busy = false;
 let previous = null, received = 0, smooth = null;
 const keys = new Set();
+const touch = createTouchControls({ stick: $('stick'), knob: $('stick-knob'), swing: $('swing'), onChange: () => { if (room) send(input()); } });
+let touchMode = false;
+function enableTouch() { touchMode = true; document.body.classList.add('touch'); }
+// Phones and tablets start with touch controls; a touchscreen laptop gets them on its first tap.
+if (matchMedia('(pointer: coarse)').matches) enableTouch();
+window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouch(); });
 const sessionKey = 'rally-club-seat';
 const storage = {
   get() { try { return JSON.parse(sessionStorage.getItem(sessionKey)); } catch { return null; } },
@@ -86,8 +93,15 @@ function updateUI() {
   });
   $('rally').textContent = g.rally; $('best-rally').textContent = g.bestRally;
   $('rematch').hidden = g.phase !== 'finished';
+  // Touch controls replace the menus only while there is a match to play.
+  const active = (ready || paused) && g.phase !== 'finished';
+  if (document.body.classList.contains('match-on') !== active) {
+    document.body.classList.toggle('match-on', active);
+    if (!active) touch.reset();
+    if (touchMode) window.scrollTo(0, 0);
+  }
   const yours = g.server === room.slot;
-  $('match-status').textContent = !ready ? paused ? 'Match paused · waiting for reconnection' : 'Waiting for your friend' : g.phase === 'serve' ? yours ? 'Your serve · press Space' : 'Your friend is serving' : g.message.replace(/Player 1/g, room.slot === 0 ? 'You' : 'Your friend').replace(/Player 2/g, room.slot === 1 ? 'You' : 'Your friend');
+  $('match-status').textContent = !ready ? paused ? 'Match paused · waiting for reconnection' : 'Waiting for your friend' : g.phase === 'serve' ? yours ? `Your serve · ${touchMode ? 'tap Swing' : 'press Space'}` : 'Your friend is serving' : g.message.replace(/Player 1/g, room.slot === 0 ? 'You' : 'Your friend').replace(/Player 2/g, room.slot === 1 ? 'You' : 'Your friend');
   if (!ready) showOverlay(paused ? 'MATCH PAUSED' : 'COURT RESERVED', paused ? 'Back in a moment.' : 'Save them a spot.', paused ? 'Your friend has 60 seconds to reconnect.' : `Share room ${room.code} with your friend to begin.`);
   else if (g.phase === 'finished') showOverlay('THAT’S A MATCH', g.winner === room.slot ? 'Nicely played.' : 'A worthy opponent.', 'Another one? Press Play again for a fresh match.');
   else $('court-overlay').hidden = true;
@@ -99,14 +113,15 @@ window.addEventListener('keydown', e => {
   if (room && controlKeys.includes(key)) { e.preventDefault(); keys.add(key); send(input()); }
 });
 window.addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (room) send(input()); });
-window.addEventListener('blur', () => { keys.clear(); send({ type: 'input', x: 0, y: 0, swing: false }); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+window.addEventListener('blur', () => { keys.clear(); touch.reset(); send({ type: 'input', x: 0, y: 0, swing: false }); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); touch.reset(); } });
 // Return focus to the court after button clicks so Space always controls the racket.
 document.addEventListener('click', e => { if (e.target.closest('button')) document.activeElement.blur(); });
 function input() {
   const direction = room?.slot === 1 ? -1 : 1;
-  return { type: 'input', x: ((keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)) * direction,
-    y: ((keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)) * direction, swing: keys.has(' ') };
+  const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  const y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  return { type: 'input', x: (touch.state.x || x) * direction, y: (touch.state.y || y) * direction, swing: keys.has(' ') || touch.state.swing };
 }
 setInterval(() => { if (room) send(input()); }, 1000 / 30);
 setInterval(() => send({ type: 'ping', time: Date.now() }), 2000);
@@ -118,7 +133,7 @@ function draw() {
   if (g) {
     smooth = { players: g.players.map((p, i) => ({ ...p, x: from.players[i].x + (p.x - from.players[i].x) * blend, y: from.players[i].y + (p.y - from.players[i].y) * blend })), ball: { ...g.ball, x: from.ball.x + (g.ball.x-from.ball.x)*blend, y: from.ball.y + (g.ball.y-from.ball.y)*blend, z: from.ball.z + (g.ball.z-from.ball.z)*blend } };
   }
-  renderCourt(ctx, { game: g, smooth, slot: room?.slot ?? 0, ready: state?.ready, practice: room?.practice, time: performance.now() });
+  renderCourt(ctx, { game: g, smooth, slot: room?.slot ?? 0, ready: state?.ready, practice: room?.practice, touch: touchMode, time: performance.now() });
   requestAnimationFrame(draw);
 }
 setBusy(true); connect(); draw();

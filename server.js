@@ -1,12 +1,26 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createGame, tick, botInput, STEP } from './game.js';
+import { createGame, tick, createBot, LEVELS, STEP } from './game.js';
 
-const publicDir = fileURLToPath(new URL('./public/', import.meta.url));
-const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/view.js': ['view.js', 'text/javascript'], '/touch.js': ['touch.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+const root = fileURLToPath(new URL('./', import.meta.url));
+const js = 'text/javascript', three = 'node_modules/three/build/';
+// The only files a browser may ask for. Anything not listed here is a 404.
+const files = {
+  '/': ['public/index.html', 'text/html; charset=utf-8'], '/style.css': ['public/style.css', 'text/css'],
+  '/app.js': ['public/app.js', js], '/touch.js': ['public/touch.js', js], '/snapshots.js': ['public/snapshots.js', js],
+  '/scene.js': ['public/scene.js', js], '/scenery.js': ['public/scenery.js', js], '/figure.js': ['public/figure.js', js],
+  '/sound.js': ['public/sound.js', js], '/game.js': ['game.js', js],
+  '/vendor/three.module.js': [three + 'three.module.js', js], '/vendor/three.core.js': [three + 'three.core.js', js],
+  '/vendor/jost.woff2': ['node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2', 'font/woff2'],
+};
+// How long a seat is held after its player disconnects. Before a friend has joined, the host gets
+// longer: on a phone, switching to a messaging app to send the invite can drop the connection.
+const HOLD_SEAT = 60_000, HOLD_INVITE = 10 * 60_000;
+const compressed = new Map(); // Compressing is slow, so remember the result for each file version.
 export function createServer() {
   const rooms = new Map();
   const server = http.createServer(async (req, res) => {
@@ -15,8 +29,16 @@ export function createServer() {
     const file = files[path];
     if (!file) { res.writeHead(404); res.end('Not found'); return; }
     try {
-      const body = await readFile(publicDir + file[0]);
-      res.writeHead(200, { 'Content-Type': file[1], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.end(body);
+      let body = await readFile(root + file[0]);
+      // The browser keeps its copy and asks "still the same?"; the tag lets us answer without resending it.
+      const etag = `"${createHash('sha1').update(body).digest('base64url')}"`;
+      const headers = { 'Content-Type': file[1], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: etag, Vary: 'Accept-Encoding' };
+      if (req.headers['if-none-match']?.includes(etag)) { res.writeHead(304, headers); res.end(); return; }
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] || '') && file[1] !== 'font/woff2') {
+        if (compressed.get(path)?.etag !== etag) compressed.set(path, { etag, body: gzipSync(body) });
+        body = compressed.get(path).body; headers['Content-Encoding'] = 'gzip';
+      }
+      res.writeHead(200, headers); res.end(body);
     } catch { res.writeHead(500); res.end('Unable to load app'); }
   });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
@@ -34,7 +56,7 @@ export function createServer() {
   function attach(ws, room, i) {
     ws.room = room; ws.slot = i;
     const slot = room.slots[i]; slot.ws = ws; slot.goneAt = null; slot.input = {}; slot.pendingSwing = false;
-    send(ws, { type: 'joined', code: room.code, slot: i, token: slot.token, practice: room.practice });
+    send(ws, { type: 'joined', code: room.code, slot: i, token: slot.token, practice: room.practice, level: room.level });
   }
   wss.on('connection', ws => {
     ws.alive = true;
@@ -52,13 +74,14 @@ export function createServer() {
         ws.room.slots[ws.slot].lastInput = Date.now(); return;
       }
       if (m.type === 'rematch' && ws.room?.game.phase === 'finished') {
-        ws.room.game = createGame(); return;
+        ws.room.game = createGame(); ws.room.bot = createBot(ws.room.level); return;
       }
       if (ws.room) return;
       if (m.type === 'create') {
         if (rooms.size >= 100) { send(ws, { type: 'error', message: 'Server is full. Try again later.' }); return; }
         let code; do { code = randomBytes(4).toString('hex').slice(0, 6).toUpperCase(); } while (rooms.has(code));
-        const room = { code, game: createGame(), practice: m.practice === true, slots: [0, 1].map(() => ({ token: randomBytes(24).toString('hex'), ws: null, input: {}, goneAt: null })), created: Date.now() };
+        const level = Object.hasOwn(LEVELS, m.level) ? m.level : 'club';
+        const room = { code, game: createGame(), practice: m.practice === true, level, bot: createBot(level), slots: [0, 1].map(() => ({ token: randomBytes(24).toString('hex'), ws: null, input: {}, goneAt: null })), created: Date.now() };
         rooms.set(code, room); attach(ws, room, 0);
       } else if (m.type === 'join' || m.type === 'resume') {
         const room = rooms.get(String(m.code).toUpperCase());
@@ -69,7 +92,11 @@ export function createServer() {
           room.slots[i].ws?.close(1000, 'Reconnected elsewhere'); attach(ws, room, i);
         } else if (room.practice || room.slots[1].ws || room.slots[1].goneAt !== null) {
           send(ws, { type: 'error', message: 'This court is full.' });
-        } else attach(ws, room, 1);
+        } else {
+          room.started = true;
+          if (room.slots[0].goneAt) room.slots[0].goneAt = Date.now(); // The host's one-minute hold starts now.
+          attach(ws, room, 1);
+        }
       }
     });
     ws.on('error', () => {});
@@ -78,14 +105,14 @@ export function createServer() {
       if (slot?.ws === ws) { slot.ws = null; slot.input = {}; slot.pendingSwing = false; slot.goneAt = Date.now(); }
     });
   });
-  let frame = 0, lastTick = performance.now(), accumulator = 0;
+  let lastTick = performance.now(), accumulator = 0;
   const interval = setInterval(() => {
     const tickTime = performance.now();
     accumulator += Math.min(.25, (tickTime - lastTick) / 1000); lastTick = tickTime;
     const steps = Math.floor(accumulator / STEP); accumulator -= steps * STEP;
     const now = Date.now();
     for (const [code, room] of rooms) {
-      const expired = room.slots.some(s => s.goneAt && now - s.goneAt > 60_000);
+      const expired = room.slots.some(s => s.goneAt && now - s.goneAt > (room.started ? HOLD_SEAT : HOLD_INVITE));
       if (expired || now - room.created > 4 * 60 * 60 * 1000) {
         room.slots.forEach(s => { send(s.ws, { type: 'expired' }); s.ws?.close(1000, 'Room expired'); }); rooms.delete(code); continue;
       }
@@ -93,14 +120,14 @@ export function createServer() {
       if (steps > 0) {
         const inputs = room.slots.map(s => now - (s.lastInput || 0) > 500 ? {} : { ...s.input, swing: s.input.swing || s.pendingSwing });
         for (let step = 0; step < steps; step++) {
-          if (room.practice) inputs[1] = botInput(room.game, 1);
+          if (room.practice) inputs[1] = room.bot(room.game, 1);
           if (ready) tick(room.game, inputs);
         }
         room.slots.forEach(s => { s.pendingSwing = false; });
       }
-      if (frame % 2 === 0) room.slots.forEach(s => send(s.ws, { type: 'state', game: room.game, ready, connected: room.slots.map((s, i) => !!s.ws || (room.practice && i === 1)), paused: room.slots.some(s => s.goneAt !== null) }));
+      // `time` lets browsers play snapshots back at an even pace, even if the network delivers them unevenly.
+      if (steps > 0) room.slots.forEach(s => send(s.ws, { type: 'state', time: tickTime, game: room.game, ready, paused: room.slots.some(s => s.goneAt !== null) }));
     }
-    frame++;
   }, STEP * 1000);
   const heartbeat = setInterval(() => {
     wss.clients.forEach(ws => { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } });

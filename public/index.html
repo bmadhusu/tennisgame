@@ -1,30 +1,78 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172640"><meta name="description" content="A private court for you and a friend. Play browser tennis together over the internet.">
-  <title>Rally Club — Your court. Your company.</title><link rel="stylesheet" href="/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4d3f">
+  <meta name="description" content="Clay-court tennis for you and a friend, in the browser.">
+  <title>Rally Club</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d3e635'/%3E%3Cpath d='M5 6c8 5 8 15 0 20M27 6c-8 5-8 15 0 20' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preload" href="/vendor/jost.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<header><a class="brand" href="/" aria-label="Rally Club home"><span class="brand-mark"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span> RALLY CLUB<span class="brand-dot">®</span></a><span class="edition">TWO PLAYERS. ONE GOOD RALLY.</span><span class="online"><i id="connection-dot"></i><span id="connection">Connecting</span></span></header>
-<main>
-  <section class="intro"><div><div class="eyebrow">CENTRE COURT / 16-BIT TENNIS</div><h1>Small pixels.<br><em>Big rallies.</em></h1></div><p>A little Amiga-era energy. A little friendly rivalry.<br>Grab a racket. Your friend has next.</p></section>
-  <div class="layout">
-    <section class="court-card" aria-label="Tennis court">
-      <div class="court-top"><span><span class="live-dot"></span> CENTRE COURT</span><span id="court-mode">ARCADE TENNIS / SINGLES</span></div>
-      <div class="court-wrap"><canvas id="court" width="640" height="400" aria-label="Angled pixel-art tennis game. Move with arrow keys or WASD; swing with Space."></canvas><div id="court-overlay" class="court-overlay"><span class="pill">READY PLAYER ONE</span><h2>PLAYER TWO?<br>YOU’RE UP.</h2><p>Create a private room or warm up<br>with a practice match.</p></div></div>
-      <div class="court-bottom"><span id="match-status">Waiting for your first serve</span><span id="ping">— ms</span></div>
-      <div id="touch-controls" class="touch-controls"><div id="stick" class="stick" role="img" aria-label="Movement joystick"><span id="stick-knob" class="stick-knob"></span></div><button id="swing" class="swing" type="button" aria-label="Serve or swing">SWING</button></div>
-    </section>
-    <aside>
-      <section class="panel lobby" id="lobby"><div class="eyebrow">LET’S PLAY</div><h2>Meet at the net.</h2><p>Open a court. Send your friend the link.<br>We’ll take care of the rest.</p><button id="create" class="primary">Create a private room <span><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span></button><div class="divider"><span>OR JOIN YOUR FRIEND</span></div><form id="join-form"><label for="room-code">Room code</label><div class="join-row"><input id="room-code" placeholder="E.g. A1B2C3" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[a-fA-F0-9]{6}"><button class="secondary" type="submit">Join <span>→</span></button></div></form><button id="practice" class="text-button">Just warming up? Play a practice match <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button></section>
-      <section class="panel" id="room-panel" hidden><div class="eyebrow">YOUR PRIVATE COURT</div><div class="room-heading"><h2 id="room-title">Room</h2><button id="leave" class="small-button">Leave</button></div><p id="room-description">Share the invite with your friend.</p><button id="copy" class="primary">Copy invite link <span><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span></button><div class="scoreboard"><div class="score-heading"><span>PLAYER</span><span>GAMES</span><span>POINTS</span></div><div class="score-row"><span><i class="player-dot you"></i><b id="name-0">Player 1</b><small id="serve-0">●</small></span><b id="games-0">0</b><strong id="points-0">0</strong></div><div class="score-row"><span><i class="player-dot opponent"></i><b id="name-1">Player 2</b><small id="serve-1"></small></span><b id="games-1">0</b><strong id="points-1">0</strong></div></div><div class="match-format">FIRST TO 3 GAMES · WIN POINTS BY TWO</div><button id="rematch" class="secondary full" hidden>Play again <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button><div class="rally-stats"><span>THIS RALLY <b id="rally">0</b></span><span>LONGEST RALLY <b id="best-rally">0</b></span></div></section>
-      <p id="notice" role="status" aria-live="polite"></p>
-      <section class="panel guide"><div class="eyebrow">THE SHORT VERSION</div><h3>Find your rhythm.</h3><div class="control"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move around the court<small>Arrow keys work, too</small></span></div><div class="control"><span class="keys"><kbd class="space">SPACE</kbd></span><span>Serve & swing<small>Hold left or right to aim</small></span></div><div class="tip"><span><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span><p>Get close to the ball and time your swing. Return it before the second bounce.</p></div><p class="perspective">You always play from the bottom of the court.</p></section>
-      <div class="club-note"><span>✳</span><p>A private club, minus the membership.<br>Built for a little time together.</p></div>
-    </aside>
-  </div>
+<body data-view="menu">
+<canvas id="court" aria-label="3D tennis court. Move with the arrow keys or WASD and swing with Space."></canvas>
+
+<main id="menu" class="card">
+  <h1>Rally Club</h1>
+  <p class="lead">Clay-court tennis for you and a friend.</p>
+  <form id="join-form">
+    <label for="room-code" id="join-label">Have an invite code?</label>
+    <div class="row"><input id="room-code" placeholder="A1B2C3" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[a-fA-F0-9]{6}"><button type="submit" id="join">Join</button></div>
+  </form>
+  <button id="create" class="primary">Play a friend</button>
+  <fieldset class="practice">
+    <legend>Practice against the coach</legend>
+    <div class="levels">
+      <label><input type="radio" name="level" value="easy" checked><span>Easy</span></label>
+      <label><input type="radio" name="level" value="club"><span>Club</span></label>
+      <label><input type="radio" name="level" value="pro"><span>Pro</span></label>
+    </div>
+    <button id="practice">Practice</button>
+  </fieldset>
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li class="for-keys"><b>Move</b> with WASD or the arrow keys. <b>Swing</b> with Space.</li>
+      <li class="for-touch"><b>Move</b> with the joystick. <b>Swing</b> with the yellow button.</li>
+      <li><b>Serve:</b> swing once to toss the ball, and again when the ring closes on it.</li>
+      <li><b>Timing:</b> swing just before the ball reaches you. Perfect timing hits harder.</li>
+      <li><b>Aim:</b> hold left or right as you hit.</li>
+      <li><b>Shots:</b> hold forward for a fast drive, or back for a high lob.</li>
+      <li><b>Out of reach?</b> Swing anyway and you may dive for it.</li>
+    </ul>
+  </details>
 </main>
-<footer><span>RALLY CLUB <span class="muted">/</span> GOOD GAMES. BETTER COMPANY.</span><span>MADE TO BE PLAYED TOGETHER <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span></footer>
+
+<section id="waiting" class="card" aria-labelledby="room-title">
+  <p class="lead">Your court is ready</p>
+  <h2 id="room-title">······</h2>
+  <p>Send your friend the invite. The match starts when they join.</p>
+  <button id="copy" class="primary">Copy invite link</button>
+  <button class="leave">Cancel</button>
+  <p class="small for-touch">Switching apps to send it is fine. Your court is held for 10 minutes.</p>
+</section>
+
+<section id="over" class="card" aria-labelledby="over-title">
+  <p class="lead" id="over-score"></p>
+  <h2 id="over-title"></h2>
+  <table>
+    <thead><tr><th scope="col"><span class="hidden-text">Statistic</span></th><th scope="col">You</th><th scope="col" id="over-rival">Friend</th></tr></thead>
+    <tbody id="over-stats"></tbody>
+  </table>
+  <div class="pair"><button id="rematch" class="primary">Play again</button><button class="leave">Leave</button></div>
+</section>
+
+<div id="score" class="score" aria-label="Score">
+  <div class="line you"><i></i><b>You</b><span class="serving"></span><span id="games-you">0</span><strong id="points-you">0</strong></div>
+  <div class="line them"><i></i><b id="rival">Friend</b><span class="serving"></span><span id="games-them">0</span><strong id="points-them">0</strong></div>
+</div>
+<div class="tools"><span id="ping"></span><button id="sound" aria-label="Turn sound off"></button><button class="leave match-only">Leave</button></div>
+<div id="callout" role="status" aria-live="polite"><strong></strong><span></span></div>
+<div id="shot" aria-hidden="true"></div>
+<p id="hint"></p>
+<p id="notice" role="status" aria-live="polite"></p>
+<div id="touch-controls"><div id="stick" role="img" aria-label="Movement joystick"><span id="stick-knob"></span></div><button id="swing" type="button" aria-label="Serve or swing">Swing</button></div>
 <script type="module" src="/app.js"></script>
-</body></html>
+</body>
+</html>
